@@ -24,7 +24,7 @@
 @@ -218,6 +218,9 @@ KLYSAPI extern int KSND_GetPlayPosition(KPlayer* player);
   */
  KLYSAPI extern void KSND_GetVUMeters(KPlayer *player, int *envelope, int n_channels);
-
+ 
 +KLYSAPI extern void KSND_EnableScopeCapture(KPlayer *player, int enable);
 +KLYSAPI extern unsigned int KSND_GetScopeData(KPlayer *player, int channel, float *buffer, unsigned int num_samples);
 +
@@ -36,7 +36,7 @@
 @@ -640,6 +640,14 @@ static Sint32 cyd_output(CydEngine *cyd)
  			}
  #endif
-
+ 
 +			/* Capture per-channel scope data after envelope/filter, before panning */
 +			if (cyd->scope_enabled)
 +			{
@@ -97,9 +97,9 @@
 --- a/src/snd/cyd.h
 +++ b/src/snd/cyd.h
 @@ -133,6 +133,10 @@ enum
-
+ 
  #define CYD_NUM_LFSR 16
-
+ 
 +/* Scope capture ring buffer constants */
 +#define CYD_SCOPE_BUFFER_SIZE 1024
 +#define CYD_SCOPE_BUFFER_MASK (CYD_SCOPE_BUFFER_SIZE - 1)
@@ -117,12 +117,12 @@
 +	Uint32 scope_write_pos[CYD_MAX_CHANNELS];
 +	int scope_enabled;
  } CydEngine;
-
+ 
  enum
 @@ -223,4 +232,7 @@ void cyd_output_buffer_stereo(int chan, void *_stream, int len, void *udata);
  Sint32 cyd_env_output(const CydEngine *cyd, Uint32 channel_flags, const CydAdsr *adsr, Sint32 input);
  Uint32 cyd_cycle_adsr(const CydEngine *eng, Uint32 flags, Uint32 ym_env_shape, CydAdsr *adsr);
-
+ 
 +void cyd_enable_scope_capture(CydEngine *cyd, int enable);
 +Uint32 cyd_get_scope_data(CydEngine *cyd, int channel, float *buffer, Uint32 num_samples);
 +
