@@ -18,6 +18,7 @@
 
 #include "ksnd.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -284,18 +285,62 @@ static void klystrack_event(void* user_data, uint8_t* event_data, uint64_t len) 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static uint32_t klystrack_get_scope_data(void* user_data, int channel, float* buffer, uint32_t num_samples) {
+static bool klystrack_get_structure(void* user_data, RVVizInfo* out) {
     KlystrackReplayerData* data = (KlystrackReplayerData*)user_data;
-    if (data == nullptr || data->player == nullptr || buffer == nullptr) {
+    if (data == nullptr || data->song == nullptr || out == nullptr) {
+        return false;
+    }
+
+    KSongInfo info;
+    KSND_GetSongInfo(data->song, &info);
+    out->caps = RVVizCaps_Scope;
+    out->scroll_mode = RVScrollMode_Synchronized;
+    out->pattern_channel_count = 0;
+    out->scope_channel_count = info.n_channels > 0 ? (uint32_t)info.n_channels : 0;
+    out->column_count = 0;
+    return true;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static uint32_t klystrack_get_scope_channels(void* user_data, RVChannelDesc* out, uint32_t cap) {
+    KlystrackReplayerData* data = (KlystrackReplayerData*)user_data;
+    if (data == nullptr || data->song == nullptr || out == nullptr)
+        return 0;
+
+    KSongInfo info;
+    KSND_GetSongInfo(data->song, &info);
+    uint32_t count = info.n_channels > 0 ? (uint32_t)info.n_channels : 0;
+    if (count > cap)
+        count = cap;
+    for (uint32_t i = 0; i < count; i++) {
+        memset(out[i].name, 0, sizeof(out[i].name));
+        snprintf((char*)out[i].name, sizeof(out[i].name), "Ch %u", i + 1);
+        out[i].scope_width = 0;
+    }
+    return count;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static void klystrack_set_scope_enabled(void* user_data, bool on) {
+    KlystrackReplayerData* data = (KlystrackReplayerData*)user_data;
+    if (data == nullptr || data->player == nullptr)
+        return;
+
+    KSND_EnableScopeCapture(data->player, on ? 1 : 0);
+    data->scope_enabled = on;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static uint32_t klystrack_get_scope_samples(void* user_data, int32_t channel, float* out, uint32_t cap) {
+    KlystrackReplayerData* data = (KlystrackReplayerData*)user_data;
+    if (data == nullptr || data->player == nullptr || out == nullptr || !data->scope_enabled) {
         return 0;
     }
 
-    if (!data->scope_enabled) {
-        KSND_EnableScopeCapture(data->player, 1);
-        data->scope_enabled = true;
-    }
-
-    return KSND_GetScopeData(data->player, channel, buffer, num_samples);
+    return KSND_GetScopeData(data->player, channel, out, cap);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -317,12 +362,19 @@ static RVPlaybackPlugin g_klystrack_plugin = {
     klystrack_metadata,
     klystrack_static_init,
     nullptr, // settings_updated
-    nullptr, // get_tracker_info
-    nullptr, // get_pattern_cell
-    nullptr, // get_pattern_num_rows
-    klystrack_get_scope_data,
     nullptr, // static_destroy
-    nullptr, // get_scope_channel_names (no channel count API available)
+
+    // Visualization: scope-only (per-channel cyd scope, no pattern grid).
+    klystrack_get_structure,
+    nullptr, // get_columns
+    nullptr, // get_pattern_channels
+    klystrack_get_scope_channels,
+    nullptr, // get_position
+    nullptr, // get_channel_rows
+    nullptr, // get_cells
+    klystrack_set_scope_enabled,
+    klystrack_get_scope_samples,
+    nullptr, // get_vu
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

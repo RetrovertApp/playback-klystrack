@@ -69,7 +69,7 @@ target_include_directories(klystrack_playback PRIVATE
     ${klystron_SOURCE_DIR}/src/snd
 )
 
-target_link_libraries(klystrack_playback PRIVATE klystron_static)
+target_link_libraries(klystrack_playback PRIVATE klystron_static $<$<NOT:$<PLATFORM_ID:Windows>>:m>)
 
 target_compile_options(klystrack_playback PRIVATE
     -Wno-unused-parameter
