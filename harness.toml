@@ -1,0 +1,9 @@
+[plugin]
+name = "klystrack"
+
+[data]
+entries = []
+
+[[fixtures]]
+file = "fixtures/obspatial.kt"
+sha256 = "a6e33899db2fb813b995b556daacc27e61842f72e715eebafe09c269b16c1147"

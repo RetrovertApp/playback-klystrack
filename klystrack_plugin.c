@@ -187,7 +187,8 @@ static RVReadInfo klystrack_read_data(void* user_data, RVReadData dest) {
         return (RVReadInfo) { format, 0, RVReadStatus_Finished};
     }
 
-    uint32_t max_frames = dest.channels_output_max_bytes_size / (sizeof(int16_t) * KT_CHANNELS);
+    uint32_t capacity_frames = dest.channels_output_max_bytes_size / (sizeof(int16_t) * KT_CHANNELS);
+    uint32_t max_frames = dest.info.frame_count < capacity_frames ? dest.info.frame_count : capacity_frames;
 
     // KSND_FillBuffer takes buffer length in bytes, outputs S16 directly to output buffer
     int bytes_to_fill = (int)(max_frames * KT_CHANNELS * sizeof(int16_t));
